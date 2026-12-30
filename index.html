@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Igor Lima | Tech Notes & Portfolio</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="container nav-content">
+      <a href="#learning" class="brand" id="brand-logo">
+        <span class="brand-dot"></span>
+        Igor Lima <span class="brand-sub">/ Tech</span>
+      </a>
+      <nav class="nav-links">
+        <button class="nav-btn active" data-tab="learning">Learning</button>
+        <button class="nav-btn" data-tab="sobre">Sobre mim</button>
+        <button class="theme-btn" id="theme-toggle" title="Alternar tema claro/escuro" aria-label="Alternar tema">
+          🌙
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- ÁREA: LEARNING -->
+    <section id="tab-learning" class="tab-section active">
+      <div class="hero">
+        <h1>Diário de Aprendizado & Tech</h1>
+        <p>Aqui é o meu caderno publico onde documento minha evolução na área de tecnologia, reunindo aprendizados práticos, anotações, vídeos e cursos.</p>
+      </div>
+
+      <div class="controls">
+  <div class="filter-group">
+    <select id="category-select" class="category-select" aria-label="Filtrar por categoria"></select>
+  </div>
+  <input type="text" id="search-input" class="search-input" placeholder="Buscar artigo, comando ou tema..." />
+</div>
+
+      <div class="posts-grid" id="posts-container"></div>
+    </section>
+
+    <!-- ÁREA: SOBRE MIM (Estilo LinkedIn) -->
+    <section id="tab-sobre" class="tab-section">
+      <div id="profile-container"></div>
+    </section>
+  </main>
+
+  <!-- MODAL DE LEITURA ESTILO MEDIUM -->
+  <div id="article-modal" class="modal hidden" aria-hidden="true">
+    <div class="modal-backdrop" id="modal-backdrop"></div>
+    <article class="modal-content">
+      <button type="button" class="modal-close" id="modal-close" title="Fechar artigo">&times;</button>
+      <div id="modal-body"></div>
+    </article>
+  </div>
+
+  <footer class="footer">
+    <div class="container">
+      <p>Feito com a ajuda da minha amiga IA</p>
+    </div>
+  </footer>
+
+  <script src="posts.js"></script>
+  <script src="profile.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
