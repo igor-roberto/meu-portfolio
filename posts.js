@@ -2,7 +2,7 @@ const POSTS = [
   {
     id: "terraform-01-site-estatico-s3",
     categoria: "Terraform",
-    titulo: "Terraform #01 — Subindo um site estático no Amazon S3",
+    titulo: "Terraform — Subindo um site estático no Amazon S3",
     resumo: `Aprenda passo a passo a hospedar um site estático no Amazon S3 usando Terraform: providers, bucket com nome único, liberação de acesso público, bucket policy, upload automático dos arquivos HTML, outputs e cuidados no destroy.`,
     data: "Dez 2026",
     tempoLeitura: "7 min",
