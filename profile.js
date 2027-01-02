@@ -14,7 +14,7 @@ Acredito que tecnologia é um ciclo de aprendizado contínuo, e por isso compart
 Se você também valoriza inovação, melhoria de processos e colaboração, vamos trocar ideias! 🚀`,
   links: [
     { label: "LinkedIn", url: "https://www.linkedin.com/in/igorroberto-tech" },
-    { label: "GitHub", url: "https://github.com/" }
+    // { label: "GitHub", url: "https://github.com/" }
   ],
   curriculo: "curriculo.pdf", // <-- nome do seu arquivo PDF na mesma pasta do site
 
