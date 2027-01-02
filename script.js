@@ -192,10 +192,38 @@ function abrirArtigo(id) {
     ${videosHtml || cursosHtml ? `<div class="resources-box">${videosHtml}${cursosHtml}</div>` : ""}
   `;
 
+  inicializarChecklist(modalBody, post.id);
+
   modal.classList.remove("hidden");
   modal.style.display = "flex";
   modal.setAttribute("aria-hidden", "false");
   document.body.style.overflow = "hidden";
+}
+
+function inicializarChecklist(container, postId) {
+  const checkboxes = container.querySelectorAll(".checklist-checkbox[data-check-id]");
+  if (!checkboxes.length) return;
+
+  const storageKey = `checklist:${postId}`;
+  let salvos = {};
+  try {
+    salvos = JSON.parse(localStorage.getItem(storageKey) || "{}");
+  } catch {
+    salvos = {};
+  }
+
+  checkboxes.forEach((cb) => {
+    const itemId = cb.dataset.checkId;
+    cb.checked = Boolean(salvos[itemId]);
+    cb.addEventListener("change", () => {
+      salvos[itemId] = cb.checked;
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(salvos));
+      } catch {
+        // ignora erro de armazenamento (ex.: modo privado restrito)
+      }
+    });
+  });
 }
 
 function fecharModal() {

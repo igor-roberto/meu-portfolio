@@ -3,48 +3,96 @@ const POSTS = [
     id: "terraform-01-site-estatico-s3",
     categoria: "Terraform",
     titulo: "Terraform — Subindo um site estático no Amazon S3",
-    resumo: `Aprenda passo a passo a hospedar um site estático no Amazon S3 usando Terraform: providers, bucket com nome único, liberação de acesso público, bucket policy, upload automático dos arquivos HTML, outputs e cuidados no destroy.`,
+    resumo: `Aprenda de forma direta como subir o seu site estático no Amazon S3 da AWS usando Terraform, do bucket até o upload automático dos arquivos.`,
     data: "Dez 2026",
-    tempoLeitura: "7 min",
+    tempoLeitura: "4 min",
     conteudo: `
-      <p>Neste tutorial vamos construir nosso primeiro projeto prático na AWS com Terraform: provisionar toda a infraestrutura para colocar um <strong>site estático no ar usando o Amazon S3</strong>, 100% via código (Infraestrutura como Código — IaC).</p>
-      <p>Ao final deste passo a passo, você terá:</p>
-      <ul>
-        <li>Um bucket S3 com nome único gerado automaticamente;</li>
-        <li>Acesso público liberado com uma política restrita apenas para leitura de objetos;</li>
-        <li>Hospedagem de site estático configurada com página inicial (<code>index.html</code>) e página de erro (<code>error.html</code>);</li>
-        <li>Upload automático dos arquivos HTML via Terraform (sem trabalho manual no console);</li>
-        <li>O endpoint público do site exibido diretamente no terminal via <code>output</code>.</li>
-      </ul>
-      <p>📌 <strong>Pré-requisito:</strong> antes de começar, certifique-se de já ter o Terraform e a AWS CLI configurados na sua máquina. Se ainda não fez isso, confira primeiro o post <a href="#terraform-00-configurando-o-aws" data-open-post="terraform-00-configurando-o-aws">Terraform #00 — Configurando o AWS</a>.</p>
+      <p>Neste post, vamos aprender como subir o seu site estático para o <strong>Amazon S3</strong> da AWS usando Terraform.</p>
+      <p>Antes de ir para o código, veja o checklist em ordem de tudo o que vamos fazer:</p>
+
+      <div class="post-checklist">
+        <div class="checklist-group">
+          <div class="checklist-group-title">Infraestrutura S3</div>
+          <ul class="checklist-list">
+            <li class="checklist-item">
+              <label class="checklist-label">
+                <input type="checkbox" class="checklist-checkbox" data-check-id="s3-1" />
+                <span class="checklist-icon" aria-hidden="true">✓</span>
+                <span class="checklist-text">
+                  <span class="checklist-title">1. Criar o bucket S3</span>
+                  <span class="checklist-sub">aws_s3_bucket</span>
+                </span>
+              </label>
+            </li>
+            <li class="checklist-item">
+              <label class="checklist-label">
+                <input type="checkbox" class="checklist-checkbox" data-check-id="s3-2" />
+                <span class="checklist-icon" aria-hidden="true">✓</span>
+                <span class="checklist-text">
+                  <span class="checklist-title">2. Desbloquear o acesso público</span>
+                  <span class="checklist-sub">aws_s3_bucket_public_access_block</span>
+                </span>
+              </label>
+            </li>
+            <li class="checklist-item">
+              <label class="checklist-label">
+                <input type="checkbox" class="checklist-checkbox" data-check-id="s3-3" />
+                <span class="checklist-icon" aria-hidden="true">✓</span>
+                <span class="checklist-text">
+                  <span class="checklist-title">3. Ativar a configuração de hospedagem de site estático</span>
+                  <span class="checklist-sub">aws_s3_bucket_website_configuration (index.html e error.html)</span>
+                </span>
+              </label>
+            </li>
+            <li class="checklist-item">
+              <label class="checklist-label">
+                <input type="checkbox" class="checklist-checkbox" data-check-id="s3-4" />
+                <span class="checklist-icon" aria-hidden="true">✓</span>
+                <span class="checklist-text">
+                  <span class="checklist-title">4. Criar a política do bucket permitindo leitura pública</span>
+                  <span class="checklist-sub">aws_s3_bucket_policy</span>
+                </span>
+              </label>
+            </li>
+            <li class="checklist-item">
+              <label class="checklist-label">
+                <input type="checkbox" class="checklist-checkbox" data-check-id="s3-5" />
+                <span class="checklist-icon" aria-hidden="true">✓</span>
+                <span class="checklist-text">
+                  <span class="checklist-title">5. Definir o output com o endpoint do site</span>
+                  <span class="checklist-sub">website_endpoint</span>
+                </span>
+              </label>
+            </li>
+          </ul>
+        </div>
+
+        <div class="checklist-group">
+          <div class="checklist-group-title">Conteúdo e Validação</div>
+          <ul class="checklist-list">
+            <li class="checklist-item">
+              <label class="checklist-label">
+                <input type="checkbox" class="checklist-checkbox" data-check-id="s3-6" />
+                <span class="checklist-icon" aria-hidden="true">✓</span>
+                <span class="checklist-text">
+                  <span class="checklist-title">6. Fazer o upload dos arquivos do site (HTML, CSS, JS)</span>
+                  <span class="checklist-sub">aws_s3_object (lembrando do content_type)</span>
+                </span>
+              </label>
+            </li>
+          </ul>
+        </div>
+      </div>
 
       <div class="post-divider">• &nbsp; • &nbsp; •</div>
 
-      <h3>1. Estrutura de pastas do projeto</h3>
-      <p>Para manter o projeto limpo e fácil de manter, separamos as configurações por responsabilidade — <strong>providers</strong>, <strong>recursos do S3</strong> e <strong>outputs</strong> — além de uma pasta <code>build/</code> para guardar as páginas HTML:</p>
-      <pre>07-s3/
-├── providers.tf
-├── s3.tf
-├── outputs.tf
-└── build/
-    ├── index.html
-    └── error.html</pre>
-
-      <div class="post-divider">• &nbsp; • &nbsp; •</div>
-
-      <h3>2. Configurando os Providers (<code>providers.tf</code>)</h3>
-      <p>Começamos declarando a versão do Terraform e os <em>providers</em> necessários. Além do provider oficial da <strong>AWS</strong>, vamos incluir o provider <strong>random</strong> para gerar um sufixo aleatório no nome do bucket S3.</p>
+      <h3>1º — Criando o arquivo <code>providers.tf</code></h3>
+      <p>Primeiro, vamos criar o arquivo <code>providers.tf</code>, onde definimos o provedor e a região que vamos utilizar:</p>
       <pre>terraform {
-  required_version = "~&gt; 1.15.0"
   required_providers {
     aws = {
+      version = "~&gt; 6.0"
       source  = "hashicorp/aws"
-      version = "~&gt;5.0"
-    }
-
-    random = {
-      source  = "hashicorp/random"
-      version = "~&gt; 3.0"
     }
   }
 }
@@ -52,98 +100,41 @@ const POSTS = [
 provider "aws" {
   region = "us-east-1"
 }</pre>
+
+      <div class="post-divider">• &nbsp; • &nbsp; •</div>
+
+      <h3>2º — Criando o arquivo <code>s3.tf</code> (bucket e acesso público)</h3>
+      <p>Agora vamos criar o arquivo <code>s3.tf</code> seguindo o nosso checklist. Começamos criando o bucket (<a href="https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket" target="_blank" rel="noopener">documentação aws_s3_bucket</a>):</p>
+      <pre>resource "random_id" "gerador" {
+  byte_length = 4
+}
+
+resource "aws_s3_bucket" "site-igor" {
+  bucket = "site-igor-\${random_id.gerador.hex}"
+}</pre>
+
+      <p>Em seguida, precisamos desbloquear o acesso público, pois por padrão o S3 vem bloqueado e ninguém conseguiria visualizar o site (<a href="https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_public_access_block" target="_blank" rel="noopener">documentação aws_s3_bucket_public_access_block</a>):</p>
+      <pre>resource "aws_s3_bucket_public_access_block" "site-igor" {
+  bucket = aws_s3_bucket.site-igor.id
+
+  block_public_acls       = true
+  ignore_public_acls      = true
+  block_public_policy     = false
+  restrict_public_buckets = false
+}</pre>
       <ul>
-        <li><code>hashicorp/aws</code>: provider oficial para provisionar e gerenciar serviços na AWS.</li>
-        <li><code>hashicorp/random</code>: gera identificadores aleatórios para evitar conflito de nomes globais no S3.</li>
-        <li><code>region = "us-east-1"</code>: define a região onde o bucket será criado (você pode ajustar para a região que preferir).</li>
+        <li><strong><code>block_public_acls = true</code></strong>: bloqueia que sejam publicadas ACLs nos arquivos do bucket. <em>(<strong>ACL</strong> — Access Control List — é um sistema antigo da AWS para definir permissões, como leitura e gravação. Hoje não é comum usar porque dá muito trabalho configurar arquivo por arquivo; atualmente usamos <strong>policies</strong>, e a AWS só mantém ACL por compatibilidade com sistemas antigos.)</em></li>
+        <li><strong><code>ignore_public_acls = true</code></strong>: faz a AWS ignorar qualquer ACL antiga que exista nos arquivos e validar apenas o que vem das <em>policies</em>.</li>
+        <li><strong><code>block_public_policy = false</code></strong>: permite configurar uma política de acesso público no bucket.</li>
+        <li><strong><code>restrict_public_buckets = false</code></strong>: mesmo liberando o acesso público na opção acima, se isso ficar como <code>true</code> a AWS barra quem tentar entrar sem estar usando uma conta AWS. Deixando como <code>false</code>, qualquer pessoa consegue acessar o site.</li>
       </ul>
 
       <div class="post-divider">• &nbsp; • &nbsp; •</div>
 
-      <h3>3. Criando os arquivos HTML do site (<code>build/</code>)</h3>
-      <p>Dentro da pasta <code>build/</code>, crie dois arquivos HTML simples: o <code>index.html</code> (página principal do site) e o <code>error.html</code> (exibido automaticamente pelo S3 quando alguém tenta acessar uma página inexistente).</p>
-      <p><strong><code>build/index.html</code></strong></p>
-      <pre>&lt;!doctype html&gt;
-&lt;html&gt;
-
-&lt;head&gt;
-    &lt;title&gt;Our Funky HTML Page&lt;/title&gt;
-    &lt;meta name="description" content="Our first page"&gt;
-    &lt;meta name="keywords" content="html tutorial template"&gt;
-&lt;/head&gt;
-
-&lt;body&gt;
-    Content goes here.
-&lt;/body&gt;
-
-&lt;/html&gt;</pre>
-      <p><strong><code>build/error.html</code></strong></p>
-      <pre>&lt;!doctype html&gt;
-&lt;html&gt;
-
-&lt;head&gt;
-    &lt;title&gt;Our Funky HTML Page&lt;/title&gt;
-    &lt;meta name="description" content="Our first page"&gt;
-    &lt;meta name="keywords" content="html tutorial template"&gt;
-&lt;/head&gt;
-
-&lt;body&gt;
-    error page
-&lt;/body&gt;
-
-&lt;/html&gt;</pre>
-
-      <div class="post-divider">• &nbsp; • &nbsp; •</div>
-
-      <h3>4. Provisionando o Bucket S3 e configurando o site (<code>s3.tf</code>)</h3>
-      <p>Agora vamos montar o arquivo <code>s3.tf</code> parte por parte, entendendo o papel de cada recurso.</p>
-      <p>🔎 <strong>Dica de estudo:</strong> todos os argumentos usados nos recursos abaixo vêm diretamente da documentação oficial no <strong>Terraform Registry</strong> (na seção <em>Argument Reference</em> do provider <code>hashicorp/aws</code>). Acostumar-se a consultar o Registry facilita muito quando você precisa configurar novos serviços.</p>
-
-      <h4>4.1 Gerando um nome único e criando o bucket</h4>
-      <p>No Amazon S3, o nome de um bucket precisa ser <strong>globalmente único</strong> em toda a AWS — se outra conta já usar aquele nome, a criação falha. Para resolver isso, combinamos o recurso <code>random_id</code> (em formato hexadecimal) com o <code>aws_s3_bucket</code>:</p>
-      <pre>resource "random_id" "gerar-bucket" {
-  byte_length = 6
-}
-
-resource "aws_s3_bucket" "static_website" {
-  bucket = "aleatorio-\${random_id.gerar-bucket.hex}"
-}</pre>
-
-      <h4>4.2 Desativando o Public Access Block</h4>
-      <p>Por segurança, a AWS bloqueia qualquer acesso público em buckets recém-criados. Como queremos servir páginas HTML publicamente na internet, precisamos desativar as quatro travas usando o recurso <code>aws_s3_bucket_public_access_block</code>:</p>
-      <pre>resource "aws_s3_bucket_public_access_block" "static_website" {
-  bucket                  = aws_s3_bucket.static_website.id
-  block_public_acls       = false
-  block_public_policy     = false
-  ignore_public_acls      = false
-  restrict_public_buckets = false
-}</pre>
-
-      <h4>4.3 Criando a Bucket Policy de leitura pública</h4>
-      <p>Apenas desativar o bloqueio público não libera os arquivos: precisamos anexar uma política (<code>aws_s3_bucket_policy</code>) permitindo que qualquer visitante (<code>Principal = "*"</code>) execute somente a ação <code>s3:GetObject</code> nos objetos do bucket. Assim, as pessoas conseguem abrir as páginas HTML, mas <strong>não</strong> conseguem listar o conteúdo do bucket nem escrever/excluir arquivos.</p>
-      <p>Note também o uso da função <code>jsonencode(...)</code> — escrevemos a política em sintaxe HCL e o Terraform converte para JSON nos bastidores — e a referência direta a <code>\${aws_s3_bucket.static_website.arn}/*</code>, que é muito mais limpa do que montar o ARN manualmente:</p>
-      <pre>resource "aws_s3_bucket_policy" "static_website_public_read" {
-  bucket = aws_s3_bucket.static_website.id
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Sid       = "PublicReadGetObject"
-        Effect    = "Allow"
-        Principal = "*"
-        Action    = "s3:GetObject"
-        Resource  = "\${aws_s3_bucket.static_website.arn}/*"
-      }
-    ]
-  })
-}</pre>
-      <p>⚠️ <strong>Atenção ao erro <code>AccessDenied</code> no primeiro apply:</strong> às vezes, mesmo com permissões de administrador (<code>s3:PutBucketPolicy</code> no IAM), a AWS pode retornar <code>AccessDenied</code> na primeira tentativa por uma condição de corrida (<em>race condition</em>), caso a policy seja aplicada antes de o desbloqueio público propagar. Para evitar isso, você pode adicionar uma dependência explícita <code>depends_on = [aws_s3_bucket_public_access_block.static_website]</code> no bloco da policy (ou simplesmente rodar <code>terraform apply</code> novamente).</p>
-
-      <h4>4.4 Ativando a hospedagem de site estático</h4>
-      <p>Com o recurso <code>aws_s3_bucket_website_configuration</code>, transformamos o bucket em um site estático definindo qual arquivo responde na raiz (<code>index_document</code>) e qual arquivo é devolvido em rotas inexistentes (<code>error_document</code>):</p>
-      <pre>resource "aws_s3_bucket_website_configuration" "static_website" {
-  bucket = aws_s3_bucket.static_website.id
+      <h3>3º — Ativando a configuração de site estático</h3>
+      <p>Ainda no <code>s3.tf</code>, ativamos a hospedagem de site estático (<a href="https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_website_configuration" target="_blank" rel="noopener">documentação aws_s3_bucket_website_configuration</a>):</p>
+      <pre>resource "aws_s3_bucket_website_configuration" "site-igor" {
+  bucket = aws_s3_bucket.site-igor.id
 
   index_document {
     suffix = "index.html"
@@ -153,84 +144,96 @@ resource "aws_s3_bucket" "static_website" {
     key = "error.html"
   }
 }</pre>
+      <ul>
+        <li><strong><code>index.html</code></strong>: é o nome da página inicial do site (pode ser outro nome, mas esse é o mais comum).</li>
+        <li><strong><code>error.html</code></strong>: é a página de erro/manutenção exibida quando alguma rota não existe ou o site está passando por atualização.</li>
+      </ul>
 
-      <h4>4.5 Fazendo upload dos arquivos HTML via Terraform</h4>
-      <p>Embora seja possível subir os arquivos manualmente pelo console da AWS, isso gera trabalho repetitivo e não funciona bem em pipelines de <strong>CI/CD</strong>. Por isso, usamos o recurso <code>aws_s3_object</code> para que o próprio Terraform envie e gerencie os arquivos do site:</p>
-      <pre>resource "aws_s3_object" "index_html" {
-  bucket       = aws_s3_bucket.static_website.id
-  key          = "index.html"
-  source       = "build/index.html"
-  etag         = filemd5("build/index.html")
-  content_type = "text/html"
+      <div class="post-divider">• &nbsp; • &nbsp; •</div>
+
+      <h3>4º — Definindo a política de leitura</h3>
+      <p>Agora definimos a política que libera a leitura pública dos arquivos do site. Esse bloco em JSON pode ser pego diretamente na documentação da AWS:</p>
+      <pre>resource "aws_s3_bucket_policy" "site-igor" {
+  bucket     = aws_s3_bucket.site-igor.id
+  depends_on = [aws_s3_bucket_public_access_block.site-igor]
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = "*"
+      Action    = "s3:GetObject"
+      Resource  = "\${aws_s3_bucket.site-igor.arn}/*"
+    }]
+  })
+}</pre>
+
+      <div class="post-divider">• &nbsp; • &nbsp; •</div>
+
+      <h3>5º — Adicionando o <code>output</code> com a URL do site</h3>
+      <p>Colocamos um <code>output</code> para o Terraform exibir direto no terminal o link URL do nosso site:</p>
+      <pre>output "website_url" {
+  description = "URL para acessar o site estatico no S3"
+  value       = aws_s3_bucket_website_configuration.site-igor.website_endpoint
+}</pre>
+
+      <div class="post-divider">• &nbsp; • &nbsp; •</div>
+
+      <h3>6º — Aplicando a infraestrutura</h3>
+      <p>Agora execute a sequência abaixo no terminal:</p>
+      <pre>terraform init
+terraform plan
+terraform apply</pre>
+      <p>Após esse processo, o seu bucket já foi criado. Agora vamos subir os arquivos do site para a AWS!</p>
+
+      <div class="post-divider">• &nbsp; • &nbsp; •</div>
+
+      <h3>7º — Subindo o site para o AWS S3 (<code>locals.tf</code>)</h3>
+      <p>Crie um arquivo chamado <code>locals.tf</code> para mapear a pasta do seu site e enviar todos os arquivos automaticamente:</p>
+      <pre>locals {
+  # Caminho para a pasta do site no seu computador
+  site_dir = "C:/caminho/do/seu-site"
+
+  mime_types = {
+    "html" = "text/html"
+    "css"  = "text/css"
+    "js"   = "application/javascript"
+    "png"  = "image/png"
+    "jpg"  = "image/jpeg"
+    "svg"  = "image/svg+xml"
+  }
 }
 
-resource "aws_s3_object" "error_html" {
-  bucket       = aws_s3_bucket.static_website.id
-  key          = "error.html"
-  source       = "build/error.html"
-  etag         = filemd5("build/error.html")
-  content_type = "text/html"
+resource "aws_s3_object" "site_files" {
+  # Busca todos os arquivos dentro da pasta do site (incluindo subpastas)
+  for_each = fileset(local.site_dir, "**/*")
+
+  bucket       = aws_s3_bucket.site-igor.id
+  key          = each.value
+  source       = "\${local.site_dir}/\${each.value}"
+  etag         = filemd5("\${local.site_dir}/\${each.value}")
+  content_type = lookup(local.mime_types, reverse(split(".", each.value))[0], "application/octet-stream")
 }</pre>
-      <p>Dois detalhes fundamentais nesse bloco:</p>
       <ul>
-        <li><code>etag = filemd5("build/index.html")</code>: gera o hash MD5 do arquivo local. Sempre que você editar o HTML e rodar <code>terraform apply</code>, o Terraform detecta a alteração e atualiza o objeto no S3 automaticamente.</li>
-        <li><code>content_type = "text/html"</code>: garante que o navegador renderize a página como HTML em vez de tentar fazer download do arquivo.</li>
+        <li><strong><code>site_dir</code></strong>: caminho da pasta onde está o seu site na sua máquina.</li>
+        <li><strong><code>mime_types</code></strong>: define o tipo (MIME type) de cada extensão de arquivo.</li>
+        <li><strong><code>fileset</code></strong>: lista automaticamente todos os arquivos dentro de <code>local.site_dir</code>, sem precisar criar um bloco <code>aws_s3_object</code> para cada HTML/CSS/JS.</li>
+        <li><strong><code>etag = filemd5(...)</code></strong>: faz o Terraform detectar quando você editar algum arquivo do site e reenviar automaticamente no próximo <code>terraform apply</code>.</li>
+        <li><strong><code>content_type</code></strong>: sem isso, o S3 costuma subir os arquivos como <code>binary/octet-stream</code>, fazendo o navegador baixar o <code>index.html</code> em vez de exibir o site.</li>
       </ul>
-      <p><em>(Obs.: para dois arquivos, declarar dois blocos <code>aws_s3_object</code> mantém o código simples e legível; em sites maiores, o Terraform também permite fazer upload de múltiplos arquivos dinamicamente com um único recurso.)</em></p>
+      <p>Depois de rodar <code>terraform apply</code> novamente, o seu site já estará no ar na AWS!</p>
 
       <div class="post-divider">• &nbsp; • &nbsp; •</div>
 
-      <h3>5. Expondo o link do site automaticamente (<code>outputs.tf</code>)</h3>
-      <p>Em vez de abrir o console da AWS, entrar em <em>Propriedades</em> do bucket e rolar até o final para achar o link do site, é uma boa prática declarar um arquivo <code>outputs.tf</code> expondo o <code>website_endpoint</code> da configuração do site:</p>
-      <pre>output "static_website_endpoint" {
-  value = aws_s3_bucket_website_configuration.static_website.website_endpoint
-}</pre>
-      <p>Isso também é muito útil em ambientes de <strong>CI/CD</strong>, pois qualquer etapa posterior consegue recuperar o endereço usando o comando <code>terraform output static_website_endpoint</code>.</p>
-
-      <div class="post-divider">• &nbsp; • &nbsp; •</div>
-
-      <h3>6. Executando o Terraform na prática</h3>
-      <p>Abra o terminal dentro da pasta do projeto e siga esta sequência de comandos:</p>
-      <pre># 1. Formata e padroniza os arquivos .tf (funciona mesmo antes do init!)
-terraform fmt
-
-# 2. Inicializa o projeto e baixa os providers (aws e random)
-terraform init
-
-# 3. Confere o plano de execução antes de criar qualquer recurso
-terraform plan
-
-# 4. Provisiona tudo na AWS (digite "yes" para confirmar)
-terraform apply</pre>
-      <p>Ao finalizar o <code>terraform apply</code>, o Terraform exibirá a URL pronta para uso no terminal:</p>
-      <pre>Outputs:
-
-static_website_endpoint = "aleatorio-xxxxxxxxxxxx.s3-website-us-east-1.amazonaws.com"</pre>
-      <p>Se quiser consultar apenas esse valor depois, basta rodar:</p>
-      <pre>terraform output static_website_endpoint</pre>
-      <p>Agora copie o endereço e abra no navegador (usando <code>http://</code>):</p>
-      <ul>
-        <li>Na raiz da URL, o S3 entrega automaticamente o seu <code>index.html</code>;</li>
-        <li>Ao acessar qualquer rota inexistente (por exemplo, <code>/pagina-que-nao-existe.html</code>), o S3 devolve o seu <code>error.html</code>.</li>
-      </ul>
-
-      <h4>Limpando o ambiente com <code>terraform destroy</code></h4>
-      <p>Quando terminar os testes, remova todos os recursos para evitar custos desnecessários na sua conta AWS:</p>
-      <pre>terraform destroy</pre>
-      <p>💡 <strong>Por que subir os arquivos via Terraform ajuda até no <code>destroy</code>?</strong> Na AWS, não é possível excluir um bucket S3 que ainda contenha objetos. Se os arquivos tivessem sido enviados manualmente pelo console, o <code>terraform destroy</code> falharia até você esvaziar o bucket na mão. Como gerenciamos tudo via <code>aws_s3_object</code>, o Terraform entende as dependências e apaga os arquivos primeiro, removendo o bucket por último automaticamente!</p>
-
-      <div class="post-divider">• &nbsp; • &nbsp; •</div>
-
-      <h4><strong>Conclusão</strong></h4>
-      <p>Com apenas três arquivos <code>.tf</code> e dois HTMLs conseguimos automatizar do zero a publicação de um site estático no Amazon S3 — reprodutível, versionável e pronto para evoluir para um fluxo de CI/CD.</p>
+      <h4><strong>Próximo passo</strong></h4>
+      <p>Na próxima aula, vou ensinar como automatizar a atualização do site na AWS — atualmente, sempre que você alterar algo no site, precisa rodar <code>terraform apply</code> novamente para atualizar lá na AWS, mas existe um método que automatiza tudo isso.</p>
       <p>← Voltar para o passo anterior: <a href="#terraform-00-configurando-o-aws" data-open-post="terraform-00-configurando-o-aws">Terraform #00 — Configurando o AWS</a></p>
     `,
     videos: [],
     cursos: [
-      { titulo: "Curso Udemy — Terraform: The Complete Guide from Beginner to Expert", url: "https://www.udemy.com/course/mastering-terraform-beginner-to-expert/" },
-      { titulo: "Terraform Registry — aws_s3_bucket_website_configuration", url: "https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_website_configuration" },
+      { titulo: "Terraform Registry — aws_s3_bucket", url: "https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket" },
       { titulo: "Terraform Registry — aws_s3_bucket_public_access_block", url: "https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_public_access_block" },
-      { titulo: "Documentação AWS — Hosting a static website using Amazon S3", url: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/WebsiteHosting.html" }
+      { titulo: "Terraform Registry — aws_s3_bucket_website_configuration", url: "https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_website_configuration" }
     ]
   },
     {
